@@ -12,12 +12,18 @@ import { TranscriptsModule } from './transcripts/transcripts.module';
     ConfigModule.forRoot({ isGlobal: true }),
     BullModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        connection: {
-          host: config.get<string>('REDIS_HOST', 'localhost'),
-          port: config.get<number>('REDIS_PORT', 6379),
-        },
-      }),
+      useFactory: (config: ConfigService) => {
+        // Hosted Redis usually comes as a single URL with a password.
+        const url = config.get<string>('REDIS_URL');
+        return {
+          connection: url
+            ? { url }
+            : {
+                host: config.get<string>('REDIS_HOST', 'localhost'),
+                port: config.get<number>('REDIS_PORT', 6379),
+              },
+        };
+      },
     }),
     PrismaModule,
     TranscriptsModule,
