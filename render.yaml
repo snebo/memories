@@ -1,5 +1,5 @@
-# Demo deployment: app and Redis on Render, database and file storage on
-# Supabase. See docs/DEPLOY.md.
+# Demo deployment: app on Render, database and file storage on Supabase.
+# Redis is an existing Key Value instance, given as REDIS_URL. See docs/DEPLOY.md.
 services:
   - type: web
     name: memories
@@ -19,12 +19,11 @@ services:
         value: '1'
       - key: MINIO_BUCKET
         value: memories
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: memories-redis
-          property: connectionString
+      - key: REDIS_PREFIX
+        value: memories
       # Entered in the Render dashboard, never committed.
+      - key: REDIS_URL
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: MINIO_ENDPOINT
@@ -35,9 +34,3 @@ services:
         sync: false
       - key: MINIO_SECRET_KEY
         sync: false
-
-  - type: keyvalue
-    name: memories-redis
-    plan: free
-    maxmemoryPolicy: noeviction
-    ipAllowList: []
