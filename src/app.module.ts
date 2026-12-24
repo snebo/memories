@@ -1,6 +1,8 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { MemoryModule } from './memory/memory.module';
@@ -25,11 +27,12 @@ import { TranscriptsModule } from './transcripts/transcripts.module';
         };
       },
     }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 150 }]),
     PrismaModule,
     TranscriptsModule,
     MemoryModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

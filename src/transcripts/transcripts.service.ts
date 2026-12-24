@@ -56,14 +56,21 @@ export class TranscriptsService {
 
     const existing = await this.findByContentHash(contentHash);
     if (existing) {
+      // Still pending may mean the first enqueue failed. Adding it again is
+      // harmless otherwise, because the job id is the transcript id.
+      if (existing.status === 'pending') this.enqueueInBackground(existing.id);
       return existing;
     }
 
     const transcript = await this.persistTranscript(dto, contentHash);
-    this.enqueueTranscriptJob(transcript.id).catch((err: unknown) =>
+    this.enqueueInBackground(transcript.id);
+    return transcript;
+  }
+
+  private enqueueInBackground(transcriptId: string): void {
+    this.enqueueTranscriptJob(transcriptId).catch((err: unknown) =>
       this.logger.error('Failed to enqueue transcript job', err),
     );
-    return transcript;
   }
 
   async findOne(id: string): Promise<Transcript> {

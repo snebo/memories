@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class GrepMemoriesDto {
   /**
@@ -13,6 +13,7 @@ export class GrepMemoriesDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(200)
   pattern: string;
 
   /**

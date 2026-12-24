@@ -8,6 +8,7 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Transcript } from '@prisma/generated';
 import { CreateTranscriptDto } from './dto/create-transcript.dto';
 import { TranscriptsService } from './transcripts.service';
@@ -44,6 +45,13 @@ export class TranscriptsController {
   })
   @ApiUnprocessableEntityResponse({
     description: 'Validation failed — content is missing or not a string',
+  })
+  // Submissions cost storage and, with a real provider, model calls.
+  @Throttle({
+    default: {
+      ttl: 60_000,
+      limit: () => Number(process.env.SUBMIT_RATE_LIMIT ?? 10),
+    },
   })
   @Post()
   async create(

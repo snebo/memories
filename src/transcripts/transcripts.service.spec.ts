@@ -157,6 +157,38 @@ describe('TranscriptsService', () => {
     });
   });
 
+  describe('resubmitting an existing transcript', () => {
+    it('enqueues it again while it is still pending', async () => {
+      const pending = makeTranscript({ status: 'pending' });
+      jest.spyOn(service, 'findByContentHash').mockResolvedValue(pending);
+      const enqueue = jest
+        .spyOn(service, 'enqueueTranscriptJob')
+        .mockResolvedValue();
+
+      await service.create({ content: 'hello' });
+
+      expect(enqueue).toHaveBeenCalledWith(pending.id);
+    });
+
+    it('recovers after the first enqueue failed', async () => {
+      const pending = makeTranscript({ status: 'pending' });
+      jest
+        .spyOn(service, 'findByContentHash')
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(pending);
+      jest.spyOn(service, 'persistTranscript').mockResolvedValue(pending);
+      const enqueue = jest
+        .spyOn(service, 'enqueueTranscriptJob')
+        .mockRejectedValueOnce(new Error('Redis down'))
+        .mockResolvedValue();
+
+      await service.create({ content: 'hello' });
+      await service.create({ content: 'hello' });
+
+      expect(enqueue).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('findOne', () => {
     it('returns the transcript when found', async () => {
       const transcript = makeTranscript();

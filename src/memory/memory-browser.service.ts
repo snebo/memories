@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { findMatchingLines } from './safe-regex';
 import { StorageEntry, StorageService } from './storage.service';
+
+/** Time allowed for matching one grep request. */
+const GREP_TIMEOUT_MS = 250;
 
 export interface ListMemoriesResponse {
   readonly path: string;
@@ -44,50 +48,44 @@ export class MemoryBrowserService {
   }
 
   async grep(pattern: string, path?: string): Promise<GrepResponse> {
-    let regex: RegExp;
     try {
-      regex = new RegExp(pattern, 'gi');
+      new RegExp(pattern);
     } catch {
       throw new BadRequestException(`Invalid regex pattern: ${pattern}`);
     }
 
     const keys = await this.storage.listAllFiles(path);
-
-    const matchResults = await Promise.all(
-      keys.map((key) => this.matchFile(key, regex)),
+    const files = await Promise.all(
+      keys.map(async (key) => ({
+        key,
+        lines: (await this.storage.readFile(key))?.split('\n') ?? [],
+      })),
     );
 
-    const matches = matchResults.filter((m): m is GrepMatch => m !== null);
-
-    return { pattern, path: path ?? '', matches };
-  }
-
-  private async matchFile(
-    key: string,
-    regex: RegExp,
-  ): Promise<GrepMatch | null> {
-    const content = await this.storage.readFile(key);
-    if (content === null) return null;
-
-    const excerpts = this.extractExcerpts(content, regex);
-    if (excerpts.length === 0) return null;
-
-    return { file: key, excerpts };
-  }
-
-  private extractExcerpts(content: string, regex: RegExp): string[] {
-    const lines = content.split('\n');
-    const excerpts: string[] = [];
-
-    for (let i = 0; i < lines.length; i++) {
-      regex.lastIndex = 0;
-      if (regex.test(lines[i])) {
-        const start = Math.max(0, i - 1);
-        const end = Math.min(lines.length - 1, i + 1);
-        excerpts.push(lines.slice(start, end + 1).join('\n'));
+    let hits: number[][];
+    try {
+      hits = findMatchingLines(
+        pattern,
+        files.map((f) => f.lines),
+        GREP_TIMEOUT_MS,
+      );
+    } catch (err: unknown) {
+      if ((err as { code?: string }).code !== 'ERR_SCRIPT_EXECUTION_TIMEOUT') {
+        throw err;
       }
+      throw new BadRequestException(
+        'Pattern takes too long to evaluate. Try a simpler one.',
+      );
     }
 
-    return excerpts;
+    const matches = files.flatMap(({ key, lines }, i) => {
+      // Each excerpt is the matching line with one line either side.
+      const excerpts = hits[i].map((n) =>
+        lines.slice(Math.max(0, n - 1), n + 2).join('\n'),
+      );
+      return excerpts.length > 0 ? [{ file: key, excerpts }] : [];
+    });
+
+    return { pattern, path: path ?? '', matches };
   }
 }
