@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class CreateTranscriptDto {
   /**
@@ -14,5 +14,6 @@ export class CreateTranscriptDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(20_000)
   content: string;
 }

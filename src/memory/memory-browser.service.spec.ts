@@ -182,4 +182,17 @@ describe('MemoryBrowserService', () => {
       expect(result.path).toBe('topics/');
     });
   });
+
+  describe('grep with a hostile pattern', () => {
+    it('gives up instead of blocking the server', async () => {
+      storage.listAllFiles.mockResolvedValue(['people/a.md']);
+      storage.readFile.mockResolvedValue(`${'a'.repeat(40)}!`);
+
+      const started = Date.now();
+      await expect(service.grep('(a+)+$')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(Date.now() - started).toBeLessThan(2000);
+    });
+  });
 });

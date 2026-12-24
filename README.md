@@ -7,11 +7,27 @@ A NestJS service that ingests conversation transcripts, extracts structured know
 ## Quick start
 
 ```bash
-cp .env.example .env   # fill in your API key(s)
+cp .env.example .env   # works as is, with a mock model
 docker compose up -d --build
+docker compose exec app npx prisma migrate deploy
 ```
 
 API: **http://localhost:3000** · Swagger UI: **http://localhost:3000/api**
+
+---
+
+## Demo mode
+
+`LLM_PROVIDER=mock` needs no API key. The three bundled sample transcripts
+(loaded at startup with `SEED_SAMPLES=true`) get hand-written extractions. Other
+text gets a rough rule-based one: capitalised words become people or companies,
+and ISO dates become timeline entries. Use `openai` or `gemini` for real results.
+
+There is no login, so **everything submitted is visible to everyone**. Do not
+send private text to a shared instance.
+
+Limits: 150 requests and 10 submissions per minute per address, 20,000
+characters per transcript, and 250 ms of matching time per search.
 
 ---
 
@@ -152,7 +168,7 @@ The LLM is called with a strict JSON schema (`response_format: json_schema` for 
 
 ### Multi-provider LLM
 
-The LLM adapter is selected at startup via `LLM_PROVIDER=openai|gemini`. Both adapters implement the same `LlmClient` interface (`complete(transcript): Promise<string>`), so `LlmService` is provider-agnostic. Switching providers is a single env-var change with no code change.
+The LLM adapter is selected at startup via `LLM_PROVIDER=openai|gemini|mock`. All adapters implement the same `LlmClient` interface (`complete(transcript): Promise<string>`), so `LlmService` is provider-agnostic. Switching providers is a single env-var change with no code change.
 
 ---
 
@@ -186,7 +202,7 @@ Services are tested in isolation with Jest mocks. Key coverage:
 
 ### Integration tests — `npm run test:integration`
 
-Requires Docker services running. Tests the full HTTP → service → PostgreSQL / MinIO chain with real infrastructure and isolated test buckets.
+Requires Docker services running and migrations applied. Tests the full HTTP → service → PostgreSQL / MinIO chain with real infrastructure and isolated test buckets.
 
 ### E2E test — `npm run test:e2e`
 
@@ -222,7 +238,12 @@ Boots the full NestJS application with a mocked LLM client, submits a transcript
 | `MINIO_ACCESS_KEY` | Yes | — | Access key |
 | `MINIO_SECRET_KEY` | Yes | — | Secret key |
 | `MINIO_BUCKET` | No | `memories` | Target bucket name |
-| `LLM_PROVIDER` | No | `openai` | `openai` or `gemini` |
+| `LLM_PROVIDER` | No | `openai` | `openai`, `gemini` or `mock` |
+| `SEED_SAMPLES` | No | — | `true` loads the sample transcripts at startup |
+| `SUBMIT_RATE_LIMIT` | No | `10` | Submissions per minute per address |
+| `TRUST_PROXY` | No | — | Number of proxies in front of the app, usually `1` |
+| `REDIS_URL` | No | — | Overrides `REDIS_HOST` and `REDIS_PORT` |
+| `MINIO_REGION` | No | `us-east-1` | Storage region |
 | `OPENAI_API_KEY` | If `LLM_PROVIDER=openai` | — | OpenAI API key |
 | `OPENAI_MODEL` | No | `gpt-4o` | OpenAI model name |
 | `GEMINI_API_KEY` | If `LLM_PROVIDER=gemini` | — | Google Gemini API key |

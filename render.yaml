@@ -1,0 +1,43 @@
+# Demo deployment: app and Redis on Render, database and file storage on
+# Supabase. See docs/DEPLOY.md.
+services:
+  - type: web
+    name: memories
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm run start:prod
+    healthCheckPath: /api
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: LLM_PROVIDER
+        value: mock
+      - key: SEED_SAMPLES
+        value: 'true'
+      - key: TRUST_PROXY
+        value: '1'
+      - key: MINIO_BUCKET
+        value: memories
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: memories-redis
+          property: connectionString
+      # Entered in the Render dashboard, never committed.
+      - key: DATABASE_URL
+        sync: false
+      - key: MINIO_ENDPOINT
+        sync: false
+      - key: MINIO_REGION
+        sync: false
+      - key: MINIO_ACCESS_KEY
+        sync: false
+      - key: MINIO_SECRET_KEY
+        sync: false
+
+  - type: keyvalue
+    name: memories-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []

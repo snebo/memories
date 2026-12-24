@@ -44,7 +44,7 @@ export class MemoryWriterService {
         .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
         .join('\n');
     }
-    return this.appendUpdateBlock(existing, date, [person.context]);
+    return this.appendUpdateBlock(existing, date, [`- ${person.context}`]);
   }
 
   buildTopicContent(
@@ -92,7 +92,7 @@ export class MemoryWriterService {
         '',
       ].join('\n');
     }
-    return this.appendUpdateBlock(existing, date, [entity.context]);
+    return this.appendUpdateBlock(existing, date, [`- ${entity.context}`]);
   }
 
   buildTimelineContent(existing: string | null, entry: TimelineEntry): string {
@@ -113,58 +113,56 @@ export class MemoryWriterService {
   async writeMemories(
     memories: ExtractedMemories,
     date: string,
+    sourceId?: string,
   ): Promise<void> {
-    const writes: Array<Promise<void>> = [];
+    // The block heading names the transcript, so a retry is skipped while a
+    // different transcript from the same day still gets its own block.
+    const block = sourceId ? `${date} <!-- ${sourceId} -->` : date;
+
+    // Group by file: two entries for one file must not overwrite each other.
+    const files = new Map<string, Array<(e: string | null) => string>>();
+    const queue = (key: string, build: (e: string | null) => string) =>
+      files.set(key, [...(files.get(key) ?? []), build]);
 
     for (const person of memories.entities.people) {
-      writes.push(
-        this.mergeAndWrite(`people/${this.toSlug(person.name)}.md`, (e) =>
-          this.buildPersonContent(e, person, date),
-        ),
+      queue(`people/${this.toSlug(person.name)}.md`, (e) =>
+        this.buildPersonContent(e, person, block),
       );
     }
     for (const company of memories.entities.companies) {
-      writes.push(
-        this.mergeAndWrite(
-          `entities/companies/${this.toSlug(company.name)}.md`,
-          (e) => this.buildEntityContent(e, company, date),
-        ),
+      queue(`entities/companies/${this.toSlug(company.name)}.md`, (e) =>
+        this.buildEntityContent(e, company, block),
       );
     }
     for (const location of memories.entities.locations) {
-      writes.push(
-        this.mergeAndWrite(
-          `entities/locations/${this.toSlug(location.name)}.md`,
-          (e) => this.buildEntityContent(e, location, date),
-        ),
+      queue(`entities/locations/${this.toSlug(location.name)}.md`, (e) =>
+        this.buildEntityContent(e, location, block),
       );
     }
     for (const topic of memories.topics) {
-      writes.push(
-        this.mergeAndWrite(`topics/${this.toSlug(topic.name)}.md`, (e) =>
-          this.buildTopicContent(e, topic, date),
-        ),
+      queue(`topics/${this.toSlug(topic.name)}.md`, (e) =>
+        this.buildTopicContent(e, topic, block),
       );
     }
     for (const entry of memories.timeline) {
-      const period = this.timelinePeriod(entry.date);
-      writes.push(
-        this.mergeAndWrite(`timeline/${period}/summary.md`, (e) =>
-          this.buildTimelineContent(e, entry),
-        ),
+      queue(`timeline/${this.timelinePeriod(entry.date)}/summary.md`, (e) =>
+        this.buildTimelineContent(e, entry),
       );
     }
 
-    await Promise.all(writes);
-    this.logger.log(`Wrote ${writes.length} memory files for date ${date}`);
+    await Promise.all(
+      [...files].map(([key, builds]) => this.mergeAndWrite(key, builds)),
+    );
+    this.logger.log(`Wrote ${files.size} memory files for date ${date}`);
   }
 
   private async mergeAndWrite(
     key: string,
-    build: (existing: string | null) => string,
+    builds: Array<(existing: string | null) => string>,
   ): Promise<void> {
     const existing = await this.storage.readFile(key);
-    const content = build(existing);
+    const [first, ...rest] = builds;
+    const content = rest.reduce((acc, build) => build(acc), first(existing));
     await this.storage.writeFile(key, content);
   }
 

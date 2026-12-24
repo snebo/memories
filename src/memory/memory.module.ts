@@ -8,6 +8,7 @@ import { TRANSCRIPT_QUEUE } from '../transcripts/queues/transcript.queue';
 import { OpenAiLlmAdapter } from './adapters/openai-llm.adapter';
 import { GeminiLlmAdapter } from './adapters/gemini-llm.adapter';
 import { LLM_CLIENT, LlmClient } from './llm-client.interface';
+import { MockLlmAdapter } from './adapters/mock-llm.adapter';
 import { LlmService } from './llm.service';
 import { MemoryBrowserController } from './memory-browser.controller';
 import { MemoryBrowserService } from './memory-browser.service';
@@ -25,7 +26,7 @@ import { S3_CLIENT, StorageService } from './storage.service';
       useFactory: (config: ConfigService) =>
         new S3Client({
           endpoint: config.getOrThrow<string>('MINIO_ENDPOINT'),
-          region: 'us-east-1',
+          region: config.get<string>('MINIO_REGION', 'us-east-1'),
           credentials: {
             accessKeyId: config.getOrThrow<string>('MINIO_ACCESS_KEY'),
             secretAccessKey: config.getOrThrow<string>('MINIO_SECRET_KEY'),
@@ -38,6 +39,10 @@ import { S3_CLIENT, StorageService } from './storage.service';
       inject: [ConfigService],
       useFactory: (config: ConfigService): LlmClient => {
         const provider = config.get<string>('LLM_PROVIDER', 'openai');
+
+        if (provider === 'mock') {
+          return new MockLlmAdapter();
+        }
 
         if (provider === 'gemini') {
           return new GeminiLlmAdapter(
