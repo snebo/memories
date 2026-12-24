@@ -18,6 +18,8 @@ import { TranscriptsModule } from './transcripts/transcripts.module';
         // Hosted Redis usually comes as a single URL with a password.
         const url = config.get<string>('REDIS_URL');
         return {
+          // Keeps this app's keys apart when Redis is shared with another one.
+          prefix: config.get<string>('REDIS_PREFIX', 'bull'),
           connection: url
             ? { url }
             : {

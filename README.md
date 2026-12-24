@@ -243,6 +243,7 @@ Boots the full NestJS application with a mocked LLM client, submits a transcript
 | `SUBMIT_RATE_LIMIT` | No | `10` | Submissions per minute per address |
 | `TRUST_PROXY` | No | — | Number of proxies in front of the app, usually `1` |
 | `REDIS_URL` | No | — | Overrides `REDIS_HOST` and `REDIS_PORT` |
+| `REDIS_PREFIX` | No | `bull` | Key prefix, for a Redis shared with other apps |
 | `MINIO_REGION` | No | `us-east-1` | Storage region |
 | `OPENAI_API_KEY` | If `LLM_PROVIDER=openai` | — | OpenAI API key |
 | `OPENAI_MODEL` | No | `gpt-4o` | OpenAI model name |

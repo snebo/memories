@@ -14,10 +14,17 @@ Both have free plans. No model API key is needed.
 
 ## 2. Render
 
-New → Blueprint → pick this repository. When asked, enter:
+Redis is a Key Value instance. Render allows one free instance per workspace,
+so the blueprint does not create it. Use the one you have, or create one, in the
+same region as the web service. Copy its **internal** URL. Set its eviction
+policy to `noeviction` if nothing else using it relies on eviction.
+
+New → Blueprint → pick this repository. When asked, enter the values below. If
+the service already exists, add them on its Environment page instead.
 
 | Variable | Value |
 |---|---|
+| `REDIS_URL` | the Key Value internal URL |
 | `DATABASE_URL` | the session pooler string |
 | `MINIO_ENDPOINT` | the S3 endpoint |
 | `MINIO_REGION` | the project region |
