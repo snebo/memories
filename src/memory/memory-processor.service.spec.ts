@@ -91,6 +91,7 @@ describe('MemoryProcessorService', () => {
       expect(writer.writeMemories).toHaveBeenCalledWith(
         memories,
         expect.any(String),
+        'uuid-1',
       );
       expect(prisma.transcript.update).toHaveBeenCalledWith({
         where: { id: 'uuid-1' },

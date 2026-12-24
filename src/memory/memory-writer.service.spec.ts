@@ -364,4 +364,59 @@ describe('MemoryWriterService', () => {
       expect(storage.writeFile).not.toHaveBeenCalled();
     });
   });
+
+  describe('merging several writes', () => {
+    const files = new Map<string, string>();
+    const onlyTimeline = (...events: string[]) =>
+      makeMemories({
+        entities: { people: [], companies: [], locations: [] },
+        topics: [],
+        timeline: events.map((event) => ({
+          date: '2026-06-15',
+          event,
+          participants: [],
+        })),
+      });
+
+    beforeEach(() => {
+      files.clear();
+      storage.readFile.mockImplementation((key: string) =>
+        Promise.resolve(files.get(key) ?? null),
+      );
+      storage.writeFile.mockImplementation((key: string, content: string) => {
+        files.set(key, content);
+        return Promise.resolve();
+      });
+    });
+
+    it('keeps both events that land in the same file', async () => {
+      await service.writeMemories(
+        onlyTimeline('Kick-off', 'Review'),
+        '2026-06-07',
+      );
+
+      const summary = files.get('timeline/2026-06/summary.md');
+      expect(summary).toContain('Kick-off');
+      expect(summary).toContain('Review');
+    });
+
+    it('keeps updates from two transcripts on the same day', async () => {
+      const about = (context: string) =>
+        makeMemories({
+          entities: {
+            people: [{ name: 'Alice Johnson', context }],
+            companies: [],
+            locations: [],
+          },
+        });
+
+      await service.writeMemories(about('First'), '2026-06-07', 'one');
+      await service.writeMemories(about('Second'), '2026-06-07', 'two');
+      await service.writeMemories(about('Second'), '2026-06-07', 'two');
+
+      const file = files.get('people/alice-johnson.md')!;
+      expect(file).toContain('- First');
+      expect(file.match(/- Second/g)).toHaveLength(1);
+    });
+  });
 });

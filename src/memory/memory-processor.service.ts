@@ -59,7 +59,7 @@ export class MemoryProcessorService extends WorkerHost {
 
     const date = transcript.createdAt.toISOString().slice(0, 10);
     const memories = await this.llm.extractMemories(transcript.content);
-    await this.writer.writeMemories(memories, date);
+    await this.writer.writeMemories(memories, date, transcriptId);
 
     await this.prisma.transcript.update({
       where: { id: transcriptId },
