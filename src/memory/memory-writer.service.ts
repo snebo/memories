@@ -44,7 +44,7 @@ export class MemoryWriterService {
         .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
         .join('\n');
     }
-    return this.appendUpdateBlock(existing, date, [person.context]);
+    return this.appendUpdateBlock(existing, date, [`- ${person.context}`]);
   }
 
   buildTopicContent(
@@ -92,7 +92,7 @@ export class MemoryWriterService {
         '',
       ].join('\n');
     }
-    return this.appendUpdateBlock(existing, date, [entity.context]);
+    return this.appendUpdateBlock(existing, date, [`- ${entity.context}`]);
   }
 
   buildTimelineContent(existing: string | null, entry: TimelineEntry): string {
