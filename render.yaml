@@ -5,6 +5,8 @@ services:
     name: memories
     runtime: node
     plan: free
+    # Must match the region of the Key Value instance.
+    region: virginia
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
     startCommand: npx prisma migrate deploy && npm run start:prod
     healthCheckPath: /api
