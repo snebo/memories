@@ -2,6 +2,10 @@
 
 A NestJS service that ingests conversation transcripts, extracts structured knowledge from them via an LLM, and stores the result as searchable Markdown files in object storage.
 
+**Live demo:** [API docs (Swagger)](https://memories-v3vw.onrender.com/api). It uses a mock model and
+sample data. It sleeps when idle, so the first request can take a minute. There
+is no login, so do not submit private text.
+
 ---
 
 ## Quick start
