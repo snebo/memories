@@ -203,4 +203,35 @@ describe('MemoryProcessorService', () => {
       await expect(service.process(makeJob())).rejects.toThrow(/not found/);
     });
   });
+
+  describe('a worker that died', () => {
+    it('lets a redelivered job take over a row left in processing', async () => {
+      prisma.transcript.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.process({
+        data: { transcriptId: 'uuid-1' },
+        attemptsStarted: 2,
+      } as never);
+
+      expect(prisma.transcript.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'uuid-1',
+          status: { in: ['pending', 'failed', 'processing'] },
+        },
+        data: { status: 'processing' },
+      });
+    });
+
+    it('marks the row failed once the queue gives up on the job', async () => {
+      await service.onFailed({
+        data: { transcriptId: 'uuid-1' },
+        finishedOn: 1,
+      } as never);
+
+      expect(prisma.transcript.updateMany).toHaveBeenCalledWith({
+        where: { id: 'uuid-1', status: 'processing' },
+        data: { status: 'failed' },
+      });
+    });
+  });
 });

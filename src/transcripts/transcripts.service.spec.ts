@@ -211,4 +211,21 @@ describe('TranscriptsService', () => {
       await expect(service.findOne('missing-id')).rejects.toThrow('missing-id');
     });
   });
+
+  describe('two identical uploads at once', () => {
+    it('returns the saved record to the request that lost the race', async () => {
+      const winner = makeTranscript({ status: 'processing' });
+      prisma.transcript.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(winner);
+      prisma.transcript.create.mockRejectedValue(
+        Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
+      );
+
+      await expect(service.create({ content: 'hello world' })).resolves.toBe(
+        winner,
+      );
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+  });
 });
