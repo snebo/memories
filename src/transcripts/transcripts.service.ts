@@ -62,7 +62,16 @@ export class TranscriptsService {
       return existing;
     }
 
-    const transcript = await this.persistTranscript(dto, contentHash);
+    let transcript: Transcript;
+    try {
+      transcript = await this.persistTranscript(dto, contentHash);
+    } catch (err: unknown) {
+      // The same text arrived twice at once and the other request saved it first.
+      if ((err as { code?: string }).code !== 'P2002') throw err;
+      const winner = await this.findByContentHash(contentHash);
+      if (!winner) throw err;
+      return winner;
+    }
     this.enqueueInBackground(transcript.id);
     return transcript;
   }

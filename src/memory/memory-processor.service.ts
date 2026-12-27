@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import { TRANSCRIPT_QUEUE } from '../transcripts/queues/transcript.queue';
@@ -21,7 +21,9 @@ export class MemoryProcessorService extends WorkerHost {
   async process(job: Job<{ transcriptId: string }>): Promise<void> {
     const { transcriptId } = job.data;
 
-    const claimed = await this.claimTranscript(transcriptId);
+    // Started more than once means an earlier worker may have died holding it.
+    const redelivered = job.attemptsStarted > 1;
+    const claimed = await this.claimTranscript(transcriptId, redelivered);
     if (!claimed) {
       this.logger.warn(`Transcript ${transcriptId} already claimed — skipping`);
       return;
@@ -40,9 +42,31 @@ export class MemoryProcessorService extends WorkerHost {
     }
   }
 
-  private async claimTranscript(transcriptId: string): Promise<boolean> {
+  /** BullMQ can give up on a job without calling process(), for example after repeated stalls. */
+  @OnWorkerEvent('failed')
+  async onFailed(job?: Job<{ transcriptId: string }>): Promise<void> {
+    if (!job?.finishedOn) return; // it will be retried
+    await this.prisma.transcript.updateMany({
+      where: { id: job.data.transcriptId, status: 'processing' },
+      data: { status: 'failed' },
+    });
+  }
+
+  // The job id is the transcript id, so there is only ever one job for a row.
+  // A redelivery can therefore take over a row left in 'processing'.
+  private async claimTranscript(
+    transcriptId: string,
+    redelivered: boolean,
+  ): Promise<boolean> {
     const result = await this.prisma.transcript.updateMany({
-      where: { id: transcriptId, status: { in: ['pending', 'failed'] } },
+      where: {
+        id: transcriptId,
+        status: {
+          in: redelivered
+            ? ['pending', 'failed', 'processing']
+            : ['pending', 'failed'],
+        },
+      },
       data: { status: 'processing' },
     });
     return result.count > 0;
